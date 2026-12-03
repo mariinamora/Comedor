@@ -249,7 +249,8 @@
 (function(){
   /* ============ CONFIGURACIÓN ============
      pdf = enlace del PDF (Google Drive o WordPress) para el botón de descarga.
-     Si está vacío, se muestra "Menú pendiente de publicación". */
+     Si está vacío, se muestra "Menú pendiente de publicación".
+     Si algún mes el PDF es vertical, añade  vertical:true  a ese mes. */
   var MESES = [
     {n:'Noviembre', a:2026, m:10, pdf:'https://drive.google.com/file/d/1XSnPxoHm1kIzt2jI65KQnhb7rg9J4WmQ/view?usp=sharing'},
     {n:'Diciembre', a:2026, m:11, pdf:'https://drive.google.com/file/d/1XSnPxoHm1kIzt2jI65KQnhb7rg9J4WmQ/view?usp=sharing'},
@@ -299,6 +300,18 @@
     var r = visor.getBoundingClientRect();
     if (Math.abs(r.top) > 1)  visor.style.top  = (-r.top) + 'px';
     if (Math.abs(r.left) > 1) visor.style.left = (-r.left) + 'px';
+
+    /* Tamaño de la ventana según la forma del PDF (A4 horizontal por defecto),
+       con el hueco justo para la barra de zoom de Drive */
+    var caja = visor.querySelector('.cm-visor-caja');
+    var cabecera = visor.querySelector('.cm-visor-top').offsetHeight;
+    var pad = parseFloat(getComputedStyle(visor).paddingLeft) || 0;
+    var dispW = window.innerWidth - 2 * pad, dispH = window.innerHeight - 2 * pad;
+    var prop = (actual && actual.vertical) ? 1.25 : 0.62; /* alto del visor / ancho */
+    var w = Math.min(1100, dispW), h = w * prop;
+    if (h + cabecera > dispH) { h = dispH - cabecera; w = Math.min(dispW, h / prop); }
+    caja.style.width = Math.round(w) + 'px';
+    caja.style.height = Math.round(h + cabecera) + 'px';
   }
   window.addEventListener('resize', ajustarVisor);
 
