@@ -91,15 +91,16 @@
 
 /* ---------- Visor del PDF (ventana superpuesta: no cambia la altura de la página) ---------- */
 #cm-visor{
-  position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center;
-  padding:clamp(8px,3vw,32px); background:rgba(20,20,45,.72);
+  position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:2147483000;
+  display:flex; align-items:center; justify-content:center;
+  padding:clamp(8px,2.5vw,28px); background:rgba(20,20,45,.72);
   font-family:'Raleway',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
   animation:cm-fade .2s ease;
 }
 #cm-visor[hidden]{display:none!important}
 #cm-visor *{box-sizing:border-box}
 #cm-visor .cm-visor-caja{
-  width:min(1000px,100%); height:min(92vh,1200px); display:flex; flex-direction:column;
+  width:min(1100px,100%); height:100%; max-height:100%; display:flex; flex-direction:column;
   background:#fff; border-radius:clamp(14px,2vw,24px); overflow:hidden;
   box-shadow:0 30px 80px rgba(10,10,40,.45);
 }
@@ -282,20 +283,39 @@
     var drive = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(pdf);
     if (drive) return {
       ver: 'https://drive.google.com/file/d/' + drive[1] + '/preview',
+      abrir: 'https://drive.google.com/file/d/' + drive[1] + '/view',
       bajar: 'https://drive.google.com/uc?export=download&id=' + drive[1]
     };
-    return { ver: pdf, bajar: pdf };
+    return { ver: pdf, abrir: pdf, bajar: pdf };
   }
+
+  /* Ajusta el visor exactamente a la parte visible de la pantalla,
+     aunque el tema de la web desplace los elementos "fijos" */
+  function ajustarVisor(){
+    if (visor.hidden) return;
+    visor.style.top = '0px'; visor.style.left = '0px';
+    visor.style.width = window.innerWidth + 'px';
+    visor.style.height = window.innerHeight + 'px';
+    var r = visor.getBoundingClientRect();
+    if (Math.abs(r.top) > 1)  visor.style.top  = (-r.top) + 'px';
+    if (Math.abs(r.left) > 1) visor.style.left = (-r.left) + 'px';
+  }
+  window.addEventListener('resize', ajustarVisor);
+
+  /* Móviles y tabletas: se abre en el visor de Drive (permite zoom con los dedos) */
+  var esTactil = window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   function abrirVisor(){
     if (!actual || !actual.pdf) return;
     var e = enlaces(actual.pdf);
+    if (esTactil) { window.open(e.abrir, '_blank', 'noopener'); return; }
     visorTitulo.textContent = 'Menú de ' + actual.n.toLowerCase() + ' ' + actual.a;
     visorDescargar.href = e.bajar;
     visorMarco.src = e.ver;
     overflowPrevio = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden'; /* la página de fondo no se desplaza */
     visor.hidden = false;
+    ajustarVisor();
     visorCerrar.focus();
   }
   function cerrarVisor(){
