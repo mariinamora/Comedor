@@ -89,6 +89,45 @@
 
 #cm-comedor [hidden]{display:none!important}
 
+/* ---------- Visor del PDF (ventana superpuesta: no cambia la altura de la página) ---------- */
+#cm-visor{
+  position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center;
+  padding:clamp(8px,3vw,32px); background:rgba(20,20,45,.72);
+  font-family:'Raleway',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  animation:cm-fade .2s ease;
+}
+#cm-visor[hidden]{display:none!important}
+#cm-visor *{box-sizing:border-box}
+#cm-visor .cm-visor-caja{
+  width:min(1000px,100%); height:min(92vh,1200px); display:flex; flex-direction:column;
+  background:#fff; border-radius:clamp(14px,2vw,24px); overflow:hidden;
+  box-shadow:0 30px 80px rgba(10,10,40,.45);
+}
+#cm-visor .cm-visor-top{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px clamp(14px,2vw,22px); border-bottom:1px solid #e1e4f2; background:#f5f6fb;
+}
+#cm-visor .cm-visor-top h4{margin:0;font-size:clamp(1rem,1.8vw,1.25rem);font-weight:700;color:#232248}
+#cm-visor .cm-visor-btns{display:flex;gap:8px;flex:none}
+#cm-visor .cm-visor-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
+  font:inherit; font-weight:700; font-size:.9rem; text-decoration:none;
+  padding:8px 14px; border-radius:999px; border:2px solid #232248; background:#fff; color:#232248;
+  transition:background .15s,color .15s;
+}
+#cm-visor .cm-visor-btn:hover{background:#232248;color:#fff}
+#cm-visor .cm-visor-btn:focus-visible{outline:3px solid #6f78d8;outline-offset:2px}
+#cm-visor .cm-visor-btn svg{width:18px;height:18px;flex:none}
+#cm-visor .cm-visor-cerrar{padding:8px;width:40px;height:40px}
+#cm-visor iframe{flex:1; width:100%; border:0; background:#eef1fb}
+@keyframes cm-fade{from{opacity:0}to{opacity:1}}
+@media (max-width:600px){
+  #cm-visor{padding:0}
+  #cm-visor .cm-visor-caja{height:100%;border-radius:0}
+  #cm-visor .cm-visor-txt{display:none}
+}
+@media (prefers-reduced-motion:reduce){ #cm-visor{animation:none} }
+
 /* ---------- Adaptación a pantallas ---------- */
 @media (max-width:900px){
   #cm-comedor .cm-grid{grid-template-columns:repeat(2,1fr)}
@@ -167,7 +206,11 @@
         <h3 id="cm-mes-titulo"></h3>
       </div>
       <div class="cm-actions" id="cm-acciones" hidden>
-                <a class="cm-btn cm-primary" id="cm-descargar" href="#" target="_blank" rel="noopener" download>
+        <button type="button" class="cm-btn" id="cm-ver">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          Ver PDF
+        </button>
+        <a class="cm-btn cm-primary" id="cm-descargar" href="#" target="_blank" rel="noopener" download>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
           Descargar PDF
         </a>
@@ -180,6 +223,25 @@
     </div>
 
   </article>
+
+  <!-- Visor del PDF: se abre por encima de la página -->
+  <div id="cm-visor" role="dialog" aria-modal="true" aria-labelledby="cm-visor-titulo" hidden>
+    <div class="cm-visor-caja">
+      <div class="cm-visor-top">
+        <h4 id="cm-visor-titulo">Menú</h4>
+        <div class="cm-visor-btns">
+          <a class="cm-visor-btn" id="cm-visor-descargar" href="#" target="_blank" rel="noopener" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+            <span class="cm-visor-txt">Descargar</span>
+          </a>
+          <button type="button" class="cm-visor-btn cm-visor-cerrar" id="cm-visor-cerrar" aria-label="Cerrar vista previa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <iframe id="cm-visor-marco" title="Vista previa del menú" src="about:blank" allow="autoplay"></iframe>
+    </div>
+  </div>
 </section>
 
 <script>
@@ -204,16 +266,59 @@
   var acciones = root.querySelector('#cm-acciones');
   var descargar = root.querySelector('#cm-descargar');
   var pendiente = root.querySelector('#cm-pendiente');
+  var ver = root.querySelector('#cm-ver');
+
+  /* Visor: se mueve al final de <body> para que se vea siempre encima,
+     aunque el tema de WordPress meta la sección dentro de otros bloques */
+  var visor = root.querySelector('#cm-visor');
+  document.body.appendChild(visor);
+  var visorTitulo = visor.querySelector('#cm-visor-titulo');
+  var visorMarco = visor.querySelector('#cm-visor-marco');
+  var visorDescargar = visor.querySelector('#cm-visor-descargar');
+  var visorCerrar = visor.querySelector('#cm-visor-cerrar');
+  var actual = null, overflowPrevio = '';
+
+  function enlaces(pdf){
+    var drive = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(pdf);
+    if (drive) return {
+      ver: 'https://drive.google.com/file/d/' + drive[1] + '/preview',
+      bajar: 'https://drive.google.com/uc?export=download&id=' + drive[1]
+    };
+    return { ver: pdf, bajar: pdf };
+  }
+
+  function abrirVisor(){
+    if (!actual || !actual.pdf) return;
+    var e = enlaces(actual.pdf);
+    visorTitulo.textContent = 'Menú de ' + actual.n.toLowerCase() + ' ' + actual.a;
+    visorDescargar.href = e.bajar;
+    visorMarco.src = e.ver;
+    overflowPrevio = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden'; /* la página de fondo no se desplaza */
+    visor.hidden = false;
+    visorCerrar.focus();
+  }
+  function cerrarVisor(){
+    if (visor.hidden) return;
+    visor.hidden = true;
+    visorMarco.src = 'about:blank';
+    document.documentElement.style.overflow = overflowPrevio;
+    ver.focus();
+  }
+  ver.addEventListener('click', abrirVisor);
+  visorCerrar.addEventListener('click', cerrarVisor);
+  visor.addEventListener('click', function(ev){ if (ev.target === visor) cerrarVisor(); });
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') cerrarVisor(); });
 
   function seleccionar(i){
     var d = MESES[i];
+    actual = d;
     [].forEach.call(grid.children, function(b, j){ b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
     titulo.textContent = d.n + ' ' + d.a;
 
-    /* Botón de descarga (enlaces de Google Drive → descarga directa) */
+    /* Botones (enlaces de Google Drive → vista previa y descarga directa) */
     if (d.pdf) {
-      var drive = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(d.pdf);
-      descargar.href = drive ? 'https://drive.google.com/uc?export=download&id=' + drive[1] : d.pdf;
+      descargar.href = enlaces(d.pdf).bajar;
       acciones.hidden = false;
     } else { acciones.hidden = true; }
 
